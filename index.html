@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tidebell</title>
+<meta name="claude:search" content="Tidebell, build 1: a 3D adventure and versus game in the style of a painted Bengal scroll. Two villages share one tide. Row a boat, ring the bell to swap the water, beat ghosts with an oar and collect three strands of rope before the other shore does. Play alone against the computer or two players on one keyboard, split screen. Zelda-like, PvP, folk ghosts.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alkatra:wght@500;600;700&display=swap">
+<style>
+/* A painted scroll: cream plates, ink lines, red and turmeric on her side, indigo on his. One palette, day and night. */
+:root{color-scheme:light;--ink:#1C110C;--cream:#F6E3B4;--red:#C4402A;--gold:#EBAE34;--blue:#24508F}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#C9432A;color:var(--ink);font:600 17px/1.4 Alkatra,"Trebuchet MS",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;opacity:0;transition:opacity .5s}.ready #view{opacity:1}
+.plate,.tag,button,.panel{background:var(--cream);border:3px solid var(--ink);border-radius:5px;box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3.5px var(--red)}
+button{font:inherit;color:var(--ink);min-height:48px;padding:8px 20px;cursor:pointer}button:hover{background:var(--gold);box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 3.5px var(--red)}button:active{transform:translateY(2px)}button:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+kbd{font:inherit;display:inline-block;min-width:1.9em;padding:0 .5em;text-align:center;background:var(--ink);color:var(--cream);border-radius:4px;line-height:1.6}
+.stroke,.say,#big,h1{color:var(--cream);-webkit-text-stroke:.16em var(--ink);paint-order:stroke fill;font-weight:700}
+.screen{position:fixed;inset:0;display:none;z-index:20}.screen.on{display:grid}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body data-mode="load">
+<canvas id="view" aria-label="The two shores of Tidebell"></canvas>
+
+<style>
+#title{align-content:center;justify-items:start;gap:14px;padding:clamp(20px,6vw,90px);pointer-events:none;background:linear-gradient(90deg,rgba(94,22,14,.62),rgba(94,22,14,.2) 46%,transparent 66%)}#title>*{pointer-events:auto}
+#title img{height:auto;width:clamp(84px,13vw,150px);margin:0 0 -6px -6px}h1{font-size:clamp(62px,12vw,148px);line-height:.86;margin:0}#title p{margin:0;max-width:23em;font-size:clamp(17px,2vw,22px);color:var(--cream);text-shadow:0 2px 0 var(--ink),0 0 14px rgba(28,17,12,.7)}
+#title nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}#title nav button{min-height:56px;font-size:20px;padding:8px 26px}#title .go{background:var(--gold);box-shadow:inset 0 0 0 2px var(--gold),inset 0 0 0 3.5px var(--red)}#title .go:hover{background:#ffc95a}#title .low{display:flex;gap:10px;flex-wrap:wrap}#title .low button{min-height:44px;font-size:16px;padding:6px 16px}#title small{color:var(--cream);font-size:14px;opacity:.95;text-shadow:0 1px 0 var(--ink)}
+@media(max-height:520px){#title{gap:8px;padding:14px 26px}#title img{width:62px;margin:0 0 -4px}h1{font-size:72px}#title p{font-size:16px}#title nav{margin-top:2px}#title nav button{min-height:46px;font-size:18px}#title small{display:none}}
+@media(max-width:640px){#title{align-content:end;background:linear-gradient(0deg,rgba(94,22,14,.86),rgba(94,22,14,.3) 60%,transparent 82%)}#title nav button{flex:1 1 44%;padding:8px 10px}}
+#title small span{display:none}@media(hover:none) and (pointer:coarse){#duo{display:none}#title small{display:block}#title small span{display:inline}}
+</style>
+<section id="title" class="screen on">
+  <img src="art/emblem.png" alt="A bell broken in two" width="150" height="150">
+  <h1>Tidebell</h1>
+  <p>Two shores. One tide. Every flood you push away lands on someone else.</p>
+  <nav><button id="solo" class="go" data-first>Play alone</button><button id="duo">Two players</button></nav>
+  <div class="low"><button class="how">How to play</button><button id="watch">The story so far</button><button class="mute">Sound: on</button><button class="full">Full screen</button></div>
+  <small>Build 1: the Stilt Village and the versus match<span>. Two players needs a computer</span></small>
+</section>
+<div id="load"><i></i><span>Filling the river</span></div>
+<style>#load{position:fixed;left:0;right:0;bottom:0;height:34px;z-index:21;background:var(--ink);color:var(--cream);display:grid;place-items:center;font-size:15px}#load i{position:absolute;left:0;top:0;bottom:0;width:5%;background:#1F5F96;transition:width .3s}#load span{position:relative}.ready #load{display:none}body:not(.ready) #title button{opacity:.45;pointer-events:none}.nogl #load{height:auto;padding:14px}</style>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}.pane{position:absolute;overflow:hidden;container-type:inline-size}
+.frame{position:absolute;inset:0;border:22px solid transparent;border-image:var(--f0) 24 round}.p1 .frame{border-image-source:var(--f1)}.small .frame{border-width:11px}
+.top{position:absolute;left:30px;top:30px;right:30px;display:flex;flex-direction:column;align-items:flex-start;gap:8px}.small .top{left:15px;top:15px;right:15px;gap:5px}
+.plate{display:flex;align-items:center;gap:10px;padding:5px 13px 5px 14px;font-size:21px}.p1 .plate{box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3.5px var(--blue)}.small .plate{font-size:16px;gap:6px;padding:2px 9px}
+.str{display:flex;gap:5px}.str i{position:relative;width:35px;height:35px;border-radius:50%;border:2.5px solid var(--ink);background:#E3CF9C;overflow:hidden;display:block}.small .str i{width:27px;height:27px}.str u{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--gold);transition:height .5s}.str svg{position:absolute;inset:0;width:100%;height:100%}.str svg:last-child{opacity:0;transform:scale(.4);transition:.4s cubic-bezier(.3,1.8,.5,1)}.str .got svg:last-child{opacity:1;transform:none}.str .got .hint{display:none}
+.hp{display:flex;gap:2px}.hp svg{width:19px;fill:var(--red)}.hp .off{fill:#E3CF9C}.small .hp svg{width:14px}
+.goal{background:rgba(28,17,12,.8);color:var(--cream);border-radius:5px;padding:4px 12px;font-size:17px;max-width:min(27em,100%)}.small .goal{font-size:14px;padding:2px 8px}.goal.none{display:none}.goal.alarm{background:var(--red);animation:pulse .5s infinite alternate}@keyframes pulse{to{background:#E8603F;transform:scale(1.03)}}
+.say{position:absolute;left:5%;right:5%;top:25%;text-align:center;font-size:clamp(23px,5.4cqw,50px);line-height:1.05;opacity:0;transform:translateY(14px) scale(.94);transition:opacity .2s,transform .3s cubic-bezier(.3,1.7,.5,1)}.say.on{opacity:1;transform:none}.say.bad{color:#FFB9A2}.say.good{color:#FFD873}
+.use{position:absolute;left:50%;bottom:52px;transform:translateX(-50%) translateY(12px);opacity:0;transition:.16s;display:flex;align-items:center;gap:10px;background:var(--cream);border:3px solid var(--ink);border-radius:5px;padding:5px 14px;font-size:19px;white-space:nowrap}.use.on{opacity:1;transform:translateX(-50%)}.small .use{font-size:15px;bottom:26px;padding:3px 9px;gap:7px}.use svg{width:32px;height:32px;transform:rotate(-90deg)}.use circle{fill:none;stroke:#D8C28C;stroke-width:7}.use .k{stroke:var(--red);stroke-dasharray:0 100}
+.pane::after{content:attr(data-count);position:absolute;inset:0;display:grid;place-items:center;padding-top:16%;font-size:clamp(70px,22cqw,190px);font-weight:700;color:var(--cream);-webkit-text-stroke:.1em var(--ink);paint-order:stroke fill;opacity:0}.pane.flood::after{opacity:.94}.pane.flood{box-shadow:inset 0 0 0 9999px rgba(31,95,150,.16)}
+.veil{position:absolute;inset:0;background:#1F5F96;transform:translateY(102%);transition:transform .5s ease-in}.p1 .veil{background:#152C62}.veil.wave{transform:none}.veil.dark{background:var(--ink);transform:none}
+#tide{position:fixed;z-index:6;display:grid;justify-items:center;gap:1px;text-align:center;font-size:15px;line-height:1.1;pointer-events:none}#tide.off{display:none}#tide svg{width:64px;display:block}#tide em{font-style:normal;font-size:14px}#tide img{width:46px;display:none}
+#tide.solo,#tide.mid,#tide.mid2{background:var(--cream);border:3px solid var(--ink);border-radius:6px;padding:7px 9px 5px}#tide.solo{right:30px;top:30px}#tide.mid{left:22px;top:22px}#tide.mid2{right:16px;top:50%;transform:translateY(-50%) scale(.85)}
+#tide.bar{left:50%;top:0;bottom:0;width:64px;margin-left:-32px;background:var(--cream);border:solid var(--ink);border-width:0 3px;align-content:center;font-size:17px}#tide.bar svg{width:56px}#tide.bar img{display:block}
+#pip{position:fixed;z-index:6;display:none;pointer-events:none}#pip .frame{border-width:10px;border-image-source:var(--f1);inset:-5px}#pip b{position:absolute;left:50%;top:-15px;transform:translateX(-50%);white-space:nowrap;background:var(--cream);border:2.5px solid var(--ink);border-radius:4px;padding:0 9px;font-size:14px}
+#menu{position:fixed;z-index:7;right:122px;top:30px;width:46px;min-height:46px;padding:0;display:none}[data-mode=play] #menu{display:grid;place-items:center}#menu svg{width:18px}.two #menu{right:auto;left:50%;top:auto;bottom:22px;margin-left:-23px}.room #menu{left:auto;right:22px;top:22px;bottom:auto;margin:0}
+#big{position:fixed;z-index:8;left:4%;right:4%;top:20%;text-align:center;white-space:pre-line;font-size:clamp(28px,6vw,66px);line-height:1.08;opacity:0;transform:scale(.8);transition:opacity .15s,transform .3s cubic-bezier(.3,1.8,.5,1);pointer-events:none}#big.on{opacity:1;transform:none}
+body:not([data-mode=play]):not([data-mode=pause]):not([data-mode=end]) :is(#hud,#pip,#tide,#big){display:none!important}
+@media(max-width:480px){#menu{right:12px!important;top:134px!important}}
+@media(max-width:900px),(max-height:560px){#tide.solo{right:12px;top:12px;padding:4px 6px 3px}#tide.solo svg{width:46px}#menu{right:82px;top:12px}.room #menu{right:12px;top:12px}}
+</style>
+<div id="hud"></div>
+<div id="pip"><div class="frame"></div><b>Babui's shore: 0 of 3</b></div>
+<div id="tide" class="off"><img src="art/emblem.png" alt=""><span>One tide</span>
+<svg viewBox="0 0 60 84" aria-hidden="true"><defs><clipPath id="ut"><path d="M8 4V58a22 22 0 0 0 44 0V4H34V56a4 4 0 0 1-8 0V4Z"/></clipPath></defs><path d="M8 4V58a22 22 0 0 0 44 0V4H34V56a4 4 0 0 1-8 0V4Z" fill="#FFF6E0"/><g clip-path="url(#ut)"><rect id="wa" x="0" y="12" width="30" height="90" fill="#2F7DB0"/><rect id="wb" x="30" y="62" width="30" height="60" fill="#24508F"/></g><path d="M8 4V58a22 22 0 0 0 44 0V4H34V56a4 4 0 0 1-8 0V4Z" fill="none" stroke="#1C110C" stroke-width="4" stroke-linejoin="round"/></svg><em id="slack">Ready</em></div>
+<button id="menu" aria-label="Pause"><svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z" fill="#1C110C"/></svg></button>
+<div id="big" role="status"></div>
+
+<style>
+#choose{position:fixed;inset:0;z-index:9;display:none;justify-items:center;align-content:space-between;gap:12px;padding:clamp(14px,4vh,34px) clamp(12px,3vw,40px) clamp(14px,4vh,40px);text-align:center;pointer-events:none}#choose .card{pointer-events:auto}#choose .head{display:grid;gap:10px;justify-items:center}#choose.on{display:grid}#choose h2{margin:0;font-size:clamp(26px,4.4vw,46px);line-height:1.05}#choose .bar{width:min(420px,80vw);height:16px;border:3px solid var(--ink);border-radius:9px;background:var(--cream);overflow:hidden}#choose .bar i{display:block;height:100%;background:var(--red)}
+#choose .row{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;align-items:end;width:100%}#choose .card{padding:12px 16px;display:grid;gap:8px;width:min(290px,100%);max-width:none}#choose #c1{box-shadow:inset 0 0 0 2px var(--cream),inset 0 0 0 3.5px var(--blue)}#choose .card b{font-size:21px}#choose .card button{display:flex;gap:10px;align-items:center;justify-content:center;font-size:18px}#choose .cpu button,#choose .done button{display:none}#choose .card span{display:none;font-size:18px}#choose .cpu span.w,#choose .done span.d{display:block}#choose .done span.w{display:none}.touch #choose kbd{display:none}.choosing #touch{display:none!important}
+@media(max-height:520px){#choose .card{width:200px;padding:7px 9px;gap:5px}#choose .card b{font-size:17px}#choose .card button{min-height:44px;font-size:15px;padding:4px 8px}#choose h2{font-size:26px}}
+</style>
+<section id="choose" aria-label="The secret choice"><div class="head"><h2 class="stroke">Will you trust each other?</h2><div class="bar"><i></i></div></div>
+<div class="row"><div class="card panel" id="c0"><b>Moyna</b><button data-k="up"><kbd>F</kbd> Keep your oar up</button><button data-k="down"><kbd>G</kbd> Put it down</button><span class="w">Thinking</span><span class="d">Chosen</span></div><div class="card panel" id="c1"><b>Babui</b><button tabindex="-1"><kbd>K</kbd> Keep your oar up</button><button tabindex="-1"><kbd>L</kbd> Put it down</button><span class="w">Thinking</span><span class="d">Chosen</span></div></div></section>
+
+<style>
+#story{background:var(--ink);place-content:center;justify-items:center;gap:18px;padding:18px}#story .win{width:min(94vw,980px,calc((100vh - 230px)*1.7778));aspect-ratio:16/9;overflow:hidden;border-radius:4px}#story .roll{display:flex;height:100%;transition:transform .9s cubic-bezier(.6,0,.2,1)}#story .roll img{flex:0 0 100%;width:100%;height:100%;object-fit:cover}#story p{margin:0;max-width:34em;min-height:3.9em;text-align:center;color:var(--cream);font-size:clamp(18px,2.3vw,24px);text-wrap:balance}#story footer{display:flex;gap:14px;align-items:center}.dots{display:flex;gap:7px}.dots i{width:10px;height:10px;border-radius:50%;background:#6b4a35}.dots .on{background:var(--gold)}#skip{background:none;border-color:transparent;box-shadow:none;color:var(--cream)}
+</style>
+<section id="story" class="screen"><div class="win"><div class="roll"><img src="art/story1.jpg" alt="Two sisters pull the ropes of one great bell"><img src="art/story2.jpg" alt="The bell breaks in two, and the world with it" loading="lazy"><img src="art/story3.jpg" alt="Moyna stands on a roof above the flood while an oar floats by" loading="lazy"><img src="art/story4.jpg" alt="Moyna in her boat with a shalik, rowing toward a bell" loading="lazy"></div></div><p></p><footer><button id="skip">Skip</button><span class="dots"></span><button id="next" data-first>Next</button></footer></section>
+
+<style>
+#how,#pause,#end{place-items:center;padding:16px;background:rgba(28,17,12,.62);overflow:auto}.panel{padding:clamp(18px,3vw,32px);max-width:760px;width:100%;user-select:text}.panel h2{margin:0 0 8px;font-size:clamp(28px,4.4vw,42px);line-height:1.05}.panel p{margin:0 0 12px;font-weight:500}.panel ol{margin:0 0 14px;padding-left:1.3em;display:grid;gap:6px;font-weight:500}.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 18px}.keys div{border-top:3px solid var(--ink);padding-top:7px;font-weight:500;font-size:16px;display:grid;gap:5px;align-content:start}.keys b{font-size:18px}.btns{display:flex;flex-wrap:wrap;gap:10px}#pause .panel{max-width:360px;text-align:center}#pause .btns{flex-direction:column}
+#end .panel{max-width:560px;text-align:center}#end .btns{justify-content:center}.stat{display:flex;justify-content:center;gap:26px;flex-wrap:wrap;margin:6px 0 18px}.stat dt{font-size:15px;font-weight:500}.stat dd{margin:0;font-size:22px}.stat small{font-size:14px;font-weight:500}
+@media(max-width:560px){.keys{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="how" class="screen"><div class="panel"><h2>Find three strands of rope first</h2>
+<ol><li><b>The chest.</b> At high water, row to the far roof for its key. At low water, open it in the pond.</li><li><b>The tall pole.</b> At low water, untie the rope at its foot. At high water, row over and take it from the top.</li><li><b>The ghosts.</b> Beat them with your oar. Bigger ghosts count for more. Each one you beat climbs out on the other shore.</li></ol>
+<p>Ring the bell to swap the tide for both shores. When you hear the other bell, climb. The yellow marker and the shalik show you where to go.</p>
+<div class="keys"><div><b>Alone</b><span><kbd>WASD</kbd> or arrows: move</span><span><kbd>Space</kbd> or click: swing</span><span><kbd>E</kbd> use, ring, board, dash</span><span>Drag: look around</span></div><div><b>Moyna, two players</b><span><kbd>WASD</kbd> move</span><span><kbd>F</kbd> swing</span><span><kbd>G</kbd> use, ring, board, dash</span></div><div><b>Babui, two players</b><span><kbd>Arrows</kbd> move</span><span><kbd>K</kbd> swing</span><span><kbd>L</kbd> use, ring, board, dash</span></div></div>
+<p>Gamepads work too: left stick to move, X to swing, A to use. On a phone, play alone with the buttons on screen.</p><div class="btns"><button class="home" data-first>Back</button></div></div></section>
+<section id="pause" class="screen"><div class="panel"><h2>Paused</h2><div class="btns"><button id="resume" data-first>Carry on</button><button id="restart">Start again</button><button class="mute">Sound: on</button><button class="full">Full screen</button><button class="home">Leave to title</button></div></div></section>
+<section id="end" class="screen"><div class="panel"><h2></h2><p class="why"></p><dl class="stat"></dl><div class="btns"><button id="again" data-first>Play again</button><button class="home">Title</button></div></div></section>
+
+<style>
+#touch{display:none;position:fixed;inset:0;z-index:7;pointer-events:none}.touch[data-mode=play]:not(.two) #touch{display:block}#touch>*{pointer-events:auto;touch-action:none;position:absolute}.stick{left:22px;bottom:22px;width:136px;height:136px;border-radius:50%;border:3px solid var(--ink);background:rgba(246,227,180,.42)}.stick i{position:absolute;inset:32%;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}#touch button{width:92px;height:92px;border-radius:50%;padding:0;opacity:.92}.tswing{right:22px;bottom:92px}.tuse{right:122px;bottom:20px}.touch:not(.two) .use{bottom:auto;top:57%}.touch:not(.two) .say{top:35%}.touch .use kbd{display:none}
+@media(max-height:520px){body:not(.two) .say{left:3%;right:38%;font-size:28px}}
+</style>
+<div id="touch"><div class="stick" aria-label="Move"><i></i></div><button class="tswing">Swing</button><button class="tuse">Use</button></div>
+
+<script type="module" src="js/main.js" id="game"></script>
+<script>
+/* The 3D library comes from the web. If it cannot be reached, say so instead of loading for ever. */
+{ const tell = t => { if (document.body.classList.contains('ready')) return; document.body.classList.add('nogl'); document.querySelector('#load span').textContent = t; };
+  document.getElementById('game').addEventListener('error', () => tell('The 3D library did not load. Check your connection, then reload this page.'));
+  setTimeout(() => { if (!document.body.classList.contains('nogl') && !window.tidebell) tell('Still loading the 3D library. The connection is slow.'); }, 20000); }
+</script>
+</body>
+</html>
